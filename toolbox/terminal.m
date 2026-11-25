@@ -3514,7 +3514,10 @@ classdef (Sealed) terminal < handle
             %REMOVERUNTIMEARTIFACTS Delete files Terminal created at runtime.
             %   Lets the uninstaller deal only with the original .mltbx
             %   contents so it doesn't fail on busy files (e.g., running
-            %   binaries, NFS lock files).
+            %   binaries, NFS lock files). Package installs warn when these
+            %   files are removed (matlab/terminal-in-matlab#22); they are
+            %   our own assets.
+            warnCleanup = terminal.suppressPackageWarnings(); %#ok<NASGU>
             root = terminal.toolboxDir();
             cleanupDirs = {fullfile(root, 'bin'), fullfile(root, 'html')};
             cleanupFiles = {fullfile(root, '.extracted'), ...
@@ -3653,6 +3656,9 @@ classdef (Sealed) terminal < handle
 
             % Clear previously extracted assets before re-extracting.
             % Only remove html/ and the server binary directory.
+            % Package installs warn when these folders are removed
+            % (matlab/terminal-in-matlab#22); they are our own assets.
+            warnCleanup = terminal.suppressPackageWarnings(); %#ok<NASGU>
             serverBinDir = fullfile(cacheRoot, 'bin', 'matlab-terminal-server');
             if isfolder(cacheDir), rmdir(cacheDir, 's'); end
             if isfolder(serverBinDir), rmdir(serverBinDir, 's'); end
@@ -3673,6 +3679,27 @@ classdef (Sealed) terminal < handle
             fclose(fid);
 
             htmlDir = cacheDir;
+        end
+
+        function cleanupObj = suppressPackageWarnings()
+            %SUPPRESSPACKAGEWARNINGS Silence warnings about modifying package files.
+            %   Add-Ons installed as MATLAB packages (e.g. from File Exchange
+            %   in R2026b) warn when files or path folders inside the package
+            %   are removed. Terminal re-extracts its own html/ and bin/
+            %   assets at runtime, so these warnings are expected
+            %   (matlab/terminal-in-matlab#22). Warnings are restored when the
+            %   returned onCleanup object is destroyed.
+            ids = { ...
+                'MATLAB:RMDIR:RemovedFileFromPackage', ...
+                'MATLAB:RMDIR:RemovedFolderFromPackage', ...
+                'MATLAB:RMDIR:RemovedFromPath', ...
+                'MATLAB:mpath:PackagesBrokenAsAtomicUnitDueToRemovedEntries', ...
+                'MATLAB:DELETE:DeletedFileFromPackage'};
+            warnState = warning;
+            for i = 1:numel(ids)
+                warning('off', ids{i});
+            end
+            cleanupObj = onCleanup(@() warning(warnState));
         end
 
         function extractToDir(cacheRoot, matFile)
