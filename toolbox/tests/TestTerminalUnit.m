@@ -67,6 +67,44 @@ classdef TestTerminalUnit < matlab.unittest.TestCase
                 'Theme list contains duplicates');
         end
 
+        %% --- setDefaultStartupCommand / getDefaultStartupCommand ---
+
+        function testDefaultStartupCommandRoundTrip(testCase)
+            original = terminal.getDefaultStartupCommand();
+            cleanup = onCleanup(@() terminal.setDefaultStartupCommand(original)); %#ok<NASGU>
+
+            terminal.setDefaultStartupCommand("devai launch codex");
+            testCase.verifyEqual(terminal.getDefaultStartupCommand(), "devai launch codex");
+
+            terminal.setDefaultStartupCommand('claude');
+            testCase.verifyEqual(terminal.getDefaultStartupCommand(), "claude");
+        end
+
+        function testDefaultStartupCommandClear(testCase)
+            original = terminal.getDefaultStartupCommand();
+            cleanup = onCleanup(@() terminal.setDefaultStartupCommand(original)); %#ok<NASGU>
+
+            terminal.setDefaultStartupCommand("claude");
+            terminal.setDefaultStartupCommand("");
+            testCase.verifyEqual(terminal.getDefaultStartupCommand(), "");
+            testCase.verifyFalse(ispref('terminal', 'StartupCommand'));
+        end
+
+        function testDefaultStartupCommandTrimsWhitespace(testCase)
+            original = terminal.getDefaultStartupCommand();
+            cleanup = onCleanup(@() terminal.setDefaultStartupCommand(original)); %#ok<NASGU>
+
+            terminal.setDefaultStartupCommand("   ");
+            testCase.verifyEqual(terminal.getDefaultStartupCommand(), "");
+            terminal.setDefaultStartupCommand("  git status  ");
+            testCase.verifyEqual(terminal.getDefaultStartupCommand(), "git status");
+        end
+
+        function testSetDefaultStartupCommandRejectsMissing(testCase)
+            testCase.verifyError(@() terminal.setDefaultStartupCommand(string(missing)), ...
+                'MATLAB:validators:mustBeNonmissing');
+        end
+
         %% --- setDefaultTheme / getDefaultTheme ---
 
         function testDefaultThemeRoundTrip(testCase)

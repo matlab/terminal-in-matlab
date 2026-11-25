@@ -4,7 +4,7 @@ classdef (Sealed) terminal < handle
     %   t = terminal()                    — docked terminal with default name
     %   t = terminal(Name="Build")        — docked terminal with custom name
     %   t = terminal(WindowStyle="normal") — undocked terminal in its own window
-    %   t = terminal(StartupCommand="make build") — run a command on startup
+    %   t = terminal(StartupCommand="whoami")    — run a command on startup
     %   t = terminal(Agent="claude")       — full agent integration with MathWorks toolkits
     %   t = terminal(Place="simulink")    — dock terminal in Simulink editor
     %   t = terminal(Model="MyModel")     — dock terminal in specific Simulink model
@@ -55,6 +55,8 @@ classdef (Sealed) terminal < handle
     %                   Default: false. Set to true for multiple terminal
     %                   sessions in a single window.
     %     StartupCommand - Command to execute after the terminal starts.
+    %                    Defaults to terminal.getDefaultStartupCommand().
+    %                    Pass "" to skip a saved default.
     %                   The command is sent with a trailing newline, as if
     %                   typed and Enter pressed. Default: "" (none).
     %
@@ -69,6 +71,8 @@ classdef (Sealed) terminal < handle
     %     terminal.themes()   — list available theme names
     %     terminal.setDefaultTheme("dracula") — set default for new terminals
     %     terminal.getDefaultTheme()          — get current default theme
+    %     terminal.setDefaultStartupCommand("hostname") — run in new terminals
+    %     terminal.getDefaultStartupCommand()   — get current default command
     %     terminal.verify()         — verify binary integrity against GitHub release
     %     terminal.test()          — run the built-in test suite with report
     %     terminal.agentOptions()            — show saved agent/toolkit config
@@ -93,8 +97,10 @@ classdef (Sealed) terminal < handle
     %     t = terminal(Place="simulink");          % dock in active Simulink model
     %     t = terminal(Model="MyController");      % dock in specific model
     %     t = terminal(Tabs=true);    % enable multi-tab UI
-    %     t = terminal(StartupCommand="git status");  % run command on startup
-    %     t.run("ls -la");                  % run command after creation
+    %     t = terminal(StartupCommand="whoami");      % run command on startup
+    %     terminal.setDefaultStartupCommand("hostname"); % persist across sessions
+    %     terminal.setDefaultStartupCommand("");         % clear the default
+    %     t.run("whoami");                  % run command after creation
     %     terminal.resetAgentOptions();
     %     delete(t);
     %     terminal.update();
@@ -180,7 +186,7 @@ classdef (Sealed) terminal < handle
                 options.Toolkits (1,:) string = string.empty
                 options.AgentCLI (1,1) string = ""
                 options.Tabs (1,1) logical = false
-                options.StartupCommand (1,1) string = ""
+                options.StartupCommand (1,1) string = missing
             end
 
             % --- Model implies Place="simulink" ---
@@ -357,6 +363,11 @@ classdef (Sealed) terminal < handle
             end
 
             % --- Initial command to run after first session starts ---
+            % Use the saved default unless StartupCommand was passed
+            % explicitly (StartupCommand="" skips the default).
+            if ismissing(options.StartupCommand)
+                options.StartupCommand = terminal.getDefaultStartupCommand();
+            end
             if options.StartupCommand ~= ""
                 obj.StartupCommand = options.StartupCommand;
             end
@@ -554,10 +565,10 @@ classdef (Sealed) terminal < handle
             %   seconds for the session to become available.
             %
             %   Examples:
-            %     t.run("ls -la")
+            %     t.run("whoami")
             %     t.run("echo 'hello world'")
             %     t.run('echo "hello world"')       % char vector avoids "" escaping
-            %     t.run("grep ""pattern"" file.txt") % doubled quotes for shell "
+            %     t.run("echo ""hello world""")     % doubled quotes for shell "
             %     t.run(sprintf('cd "%s"', myPath))  % programmatic construction
             arguments
                 obj
@@ -1506,6 +1517,43 @@ classdef (Sealed) terminal < handle
                 theme = getpref('terminal', 'Theme');
             else
                 theme = "auto";
+            end
+        end
+
+        function setDefaultStartupCommand(cmd)
+            %SETDEFAULTSTARTUPCOMMAND Set a command to run in new terminals.
+            %
+            %   terminal.setDefaultStartupCommand("hostname")
+            %   terminal.setDefaultStartupCommand("")   — clear the default
+            %
+            %   The command runs in the first session of every new terminal,
+            %   as if passed with StartupCommand=. The default persists
+            %   across MATLAB sessions. Override it for a single terminal
+            %   with terminal(StartupCommand="...") or skip it with
+            %   terminal(StartupCommand="").
+            arguments
+                cmd (1,1) string {mustBeNonmissing}
+            end
+            cmd = strtrim(cmd);
+            if cmd == ""
+                if ispref('terminal', 'StartupCommand')
+                    rmpref('terminal', 'StartupCommand');
+                end
+            else
+                setpref('terminal', 'StartupCommand', cmd);
+            end
+        end
+
+        function cmd = getDefaultStartupCommand()
+            %GETDEFAULTSTARTUPCOMMAND Return the default startup command.
+            %
+            %   terminal.getDefaultStartupCommand()
+            %
+            %   Returns "" when no default is set.
+            if ispref('terminal', 'StartupCommand')
+                cmd = string(getpref('terminal', 'StartupCommand'));
+            else
+                cmd = "";
             end
         end
 

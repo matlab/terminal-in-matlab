@@ -187,6 +187,32 @@ classdef TestTerminalIntegration < matlab.unittest.TestCase
             testCase.verifyFalse(isappdata(fig, 'IgnoreCloseAll'));
         end
 
+        function testDefaultStartupCommandRuns(testCase)
+            original = terminal.getDefaultStartupCommand();
+            testCase.addTeardown(@() terminal.setDefaultStartupCommand(original));
+            marker = [tempname '.txt'];
+            testCase.addTeardown(@() deleteIfExists(marker));
+
+            terminal.setDefaultStartupCommand(sprintf('echo ok > "%s"', marker));
+            t = terminal(WindowStyle="normal");
+            testCase.addTeardown(@() safeDelete(t));
+            testCase.verifyTrue(waitForFile(marker, 20), ...
+                'Default startup command did not run in the new terminal.');
+        end
+
+        function testExplicitEmptyStartupCommandSkipsDefault(testCase)
+            original = terminal.getDefaultStartupCommand();
+            testCase.addTeardown(@() terminal.setDefaultStartupCommand(original));
+            marker = [tempname '.txt'];
+            testCase.addTeardown(@() deleteIfExists(marker));
+
+            terminal.setDefaultStartupCommand(sprintf('echo ok > "%s"', marker));
+            t = terminal(WindowStyle="normal", StartupCommand="");
+            testCase.addTeardown(@() safeDelete(t));
+            testCase.verifyFalse(waitForFile(marker, 6), ...
+                'StartupCommand="" should skip the saved default.');
+        end
+
         function testListReflectsCreationAndDeletion(testCase)
             before = numel(terminal.list());
             t = terminal(WindowStyle="normal");
@@ -280,5 +306,20 @@ end
 function safeDelete(t)
     if isvalid(t)
         delete(t);
+    end
+end
+
+function tf = waitForFile(f, timeoutSec)
+    deadline = tic;
+    tf = isfile(f);
+    while ~tf && toc(deadline) < timeoutSec
+        pause(0.25);
+        tf = isfile(f);
+    end
+end
+
+function deleteIfExists(f)
+    if isfile(f)
+        delete(f);
     end
 end

@@ -64,6 +64,8 @@ You can use these additional commands with your terminal.
 | Open with a custom title       | `t = terminal(Name="Build");`                                                                     |
 | Open in a floating window      | `t = terminal(WindowStyle="normal");`                                                             |
 | Open with a specific shell     | Linux/macOS: `t = terminal(Shell="zsh");`<br><br>Windows: `t = terminal(Shell="powershell.exe");` |
+| Run a command on startup       | `t = terminal(StartupCommand="whoami");`                                                          |
+| Set a default startup command  | `terminal.setDefaultStartupCommand("hostname");` (clear with `""`; skip once with `StartupCommand=""`) |
 | Dock in Simulink editor        | `t = terminal(Place="simulink");`                                                                 |
 | Dock in a specific model       | `t = terminal(Model="myModel");`                                                                  |
 | Query where terminal is docked | `t.Place`                                                                                         |
@@ -73,6 +75,9 @@ You can use these additional commands with your terminal.
 | Close a single terminal        | `delete(t);` or `exit`                                                                            |
 | Query the shell in use         | `t.Shell`                                                                                         |
 | Check the installed version    | `terminal.version()`                                                                              |
+
+> [!TIP]
+> Codex runs in the terminal's alternate screen by default, which hides the scrollbar and scrollback history. To keep scrollback, start Codex with `codex --no-alt-screen`, for example as your default: `terminal.setDefaultStartupCommand("codex --no-alt-screen")`.
 
 ## Uninstall
 
