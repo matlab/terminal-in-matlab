@@ -69,7 +69,7 @@ You can use these additional commands with your terminal.
 | Query where terminal is docked | `t.Place`                                                                                         |
 | Customize terminal color theme | For instructions, see [Customize Terminal Theme (GitHub)](/docs/customize-terminal-theme.md)      |
 | List all running terminals     | `terminal.list()`                                                                                 |
-| Close all running terminals    | `terminal.closeAll()`                                                                             |
+| Close all running terminals    | `terminal.closeAll()` — `close all` and `close all force` leave terminal windows open             |
 | Close a single terminal        | `delete(t);` or `exit`                                                                            |
 | Query the shell in use         | `t.Shell`                                                                                         |
 | Check the installed version    | `terminal.version()`                                                                              |

@@ -158,6 +158,35 @@ classdef TestTerminalIntegration < matlab.unittest.TestCase
             testCase.verifyEmpty(terminal.list());
         end
 
+        function testSurvivesCloseAllForce(testCase)
+            t = terminal(Name="SurviveCloseAll", WindowStyle="normal");
+            testCase.addTeardown(@() safeDelete(t));
+            fig = findall(groot, 'Type', 'figure', 'Name', 'SurviveCloseAll');
+            testCase.assertNotEmpty(fig);
+            close all force
+            drawnow;
+            testCase.verifyTrue(isvalid(t));
+            testCase.verifyTrue(all(isvalid(fig)));
+        end
+
+        function testCloseAllStillClosesProtectedFigure(testCase)
+            t = terminal(Name="ProtectedClose", WindowStyle="normal");
+            testCase.addTeardown(@() safeDelete(t));
+            fig = findall(groot, 'Type', 'figure', 'Name', 'ProtectedClose');
+            testCase.assertNotEmpty(fig);
+            terminal.closeAll();
+            pause(0.5);
+            testCase.verifyFalse(any(isvalid(fig)));
+        end
+
+        function testUserParentNotProtected(testCase)
+            fig = uifigure('Visible', 'off');
+            testCase.addTeardown(@() delete(fig(isvalid(fig))));
+            t = terminal(fig);
+            testCase.addTeardown(@() safeDelete(t));
+            testCase.verifyFalse(isappdata(fig, 'IgnoreCloseAll'));
+        end
+
         function testListReflectsCreationAndDeletion(testCase)
             before = numel(terminal.list());
             t = terminal(WindowStyle="normal");

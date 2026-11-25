@@ -636,6 +636,10 @@ classdef (Sealed) terminal < handle
             % --- Parent container ---
             if isempty(parent)
                 parent = uifigure('Name', options.Name);
+                % Survive "close all" / "close all force" (e.g. from agent-
+                % generated code) so the terminal hosting the agent isn't
+                % killed. Use terminal.closeAll() or delete(t) to close it.
+                setappdata(parent, 'IgnoreCloseAll', 2);
                 try
                     parent.WindowStyle = options.WindowStyle;
                     % Enable dock controls so the user can re-dock after undocking.
