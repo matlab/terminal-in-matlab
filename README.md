@@ -60,7 +60,7 @@ You can use these additional commands with your terminal.
 | Copy                           | `Ctrl` + `Shift` + `C`                                                                            |
 | Paste                          | `Ctrl` + `Shift` + `V`                                                                            |
 | Update terminal                | terminal.update()                                                                                 |
-| Uninstall terminal             | matlab.addons.uninstall('Terminal')                                                               |
+| Uninstall terminal             | `terminal.uninstall()`                                                                            |
 | Open with a custom title       | `t = terminal(Name="Build");`                                                                     |
 | Open in a floating window      | `t = terminal(WindowStyle="normal");`                                                             |
 | Open with a specific shell     | Linux/macOS: `t = terminal(Shell="zsh");`<br><br>Windows: `t = terminal(Shell="powershell.exe");` |
@@ -79,16 +79,10 @@ You can use these additional commands with your terminal.
 To remove Terminal and all artifacts it created:
 
 ```matlab
-% 1. Uninstall the toolbox
-matlab.addons.uninstall('Terminal')
-
-% 2. Remove saved preferences
-if ispref('terminal'), rmpref('terminal'); end
-
-% 3. Remove downloaded agentic toolkits (if you used Agentic=true)
-if ispc, home = getenv('USERPROFILE'); else, home = getenv('HOME'); end
-rmdir(fullfile(home, '.matlab', 'agentic-toolkits'), 's')
+terminal.uninstall()
 ```
+
+Unlike calling `matlab.addons.uninstall` or `mpmuninstall` directly, `terminal.uninstall()` first closes all open terminal windows, deletes Terminal's timers, and removes saved preferences. It then uninstalls the toolbox.
 
 ### Set Up AI Agents
 

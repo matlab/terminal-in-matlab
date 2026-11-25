@@ -64,6 +64,7 @@ classdef (Sealed) terminal < handle
     %     terminal.closeAll() — close all running terminals
     %     terminal.update()          — update to the latest stable release from GitHub
     %     terminal.update("1.2.0")  — install a specific version (release candidates too)
+    %     terminal.uninstall()      — close everything and uninstall the toolbox
     %     terminal.versions()       — list available releases on GitHub
     %     terminal.themes()   — list available theme names
     %     terminal.setDefaultTheme("dracula") — set default for new terminals
@@ -100,6 +101,7 @@ classdef (Sealed) terminal < handle
     %     terminal.update("0.8.0-rc1");
     %     terminal.versions();
     %     terminal.verify();
+    %     terminal.uninstall();
 
     % Copyright 2026 The MathWorks, Inc.
 
@@ -151,6 +153,7 @@ classdef (Sealed) terminal < handle
         THEME_CHECK_TICKS = 50     % check theme every 50 ticks (5 seconds)
         ENTER_KEY = char(13)       % CR — what a real terminal sends for Enter
         TOOLBOX_ID = '9e8f4a2b-3c1d-4e5f-a6b7-8c9d0e1f2a3b'
+        TIMER_TAG = 'TerminalInMATLAB'  % Tag on every timer this class creates
         GITHUB_REPO = 'matlab/terminal-in-matlab'
         MCP_SERVER_BINARY = 'matlab-mcp-server'
         MCP_SERVER_REPO = 'matlab/matlab-mcp-server'
@@ -681,7 +684,7 @@ classdef (Sealed) terminal < handle
 
             % Use a one-shot timer to initialize AFTER the constructor returns.
             % This prevents DataChangedFcn from firing during construction.
-            obj.InitTimer = timer('StartDelay', 1.5, ...
+            obj.InitTimer = timer('Tag', terminal.TIMER_TAG, 'StartDelay', 1.5, ...
                 'TimerFcn', @(t,~) obj.deferredInit(t, themeConfig));
             start(obj.InitTimer);
         end
@@ -790,7 +793,7 @@ classdef (Sealed) terminal < handle
                 'Timeout', 2, 'ContentType', 'json');
             obj.WriteOpts = weboptions('HeaderFields', {'Authorization', obj.AuthToken}, ...
                 'MediaType', 'application/json', 'Timeout', 2);
-            obj.PollTimer = timer( ...
+            obj.PollTimer = timer('Tag', terminal.TIMER_TAG, ...
                 'ExecutionMode', 'fixedSpacing', ...
                 'StartDelay', 2, ...
                 'Period', 1, ...
@@ -830,7 +833,7 @@ classdef (Sealed) terminal < handle
             end
 
             % Start polling for server output.
-            obj.PollTimer = timer( ...
+            obj.PollTimer = timer('Tag', terminal.TIMER_TAG, ...
                 'ExecutionMode', 'fixedSpacing', ...
                 'Period', obj.POLL_INTERVAL, ...
                 'TimerFcn', @(~,~) obj.pollOutput(), ...
@@ -840,7 +843,7 @@ classdef (Sealed) terminal < handle
             % Nudge the HTML component size to force xterm.js to reflow.
             % When embedded in a panel/grid, the initial fit() can fire
             % before the container is fully laid out.
-            nudgeTimer = timer('ExecutionMode', 'fixedSpacing', ...
+            nudgeTimer = timer('Tag', terminal.TIMER_TAG, 'ExecutionMode', 'fixedSpacing', ...
                 'StartDelay', 3, 'Period', 2, 'TasksToExecute', 2, ...
                 'TimerFcn', @(tmr,~) obj.nudgeResize(tmr));
             start(nudgeTimer);
@@ -1140,14 +1143,14 @@ classdef (Sealed) terminal < handle
                             sid = resp.id;
                             cmd = obj.MCPCommand;
                             obj.MCPCommand = [];  % only for the first session
-                            obj.StartupInputTimer = timer('StartDelay', 1.0, ...
+                            obj.StartupInputTimer = timer('Tag', terminal.TIMER_TAG, 'StartDelay', 1.0, ...
                                 'TimerFcn', @(t,~) obj.sendStartupInput(t, sid, cmd));
                             start(obj.StartupInputTimer);
                         elseif obj.StartupCommand ~= ""
                             sid = resp.id;
                             cmd = obj.StartupCommand + obj.ENTER_KEY;
                             obj.StartupCommand = "";  % only for the first session
-                            obj.StartupInputTimer = timer('StartDelay', 1.0, ...
+                            obj.StartupInputTimer = timer('Tag', terminal.TIMER_TAG, 'StartDelay', 1.0, ...
                                 'TimerFcn', @(t,~) obj.sendStartupInput(t, sid, cmd));
                             start(obj.StartupInputTimer);
                         end
@@ -1201,7 +1204,7 @@ classdef (Sealed) terminal < handle
                 % Server gone — close anyway.
             end
             fig = obj.ParentFigure;
-            closeTimer = timer('StartDelay', 0.5, ...
+            closeTimer = timer('Tag', terminal.TIMER_TAG, 'StartDelay', 0.5, ...
                 'TimerFcn', @(t,~) terminal.deferredClose(t, obj, fig));
             start(closeTimer);
         end
@@ -1211,7 +1214,7 @@ classdef (Sealed) terminal < handle
             if obj.StartupCommand ~= ""
                 cmd = obj.StartupCommand + obj.ENTER_KEY;
                 obj.StartupCommand = "";
-                obj.StartupInputTimer = timer('StartDelay', 1.0, ...
+                obj.StartupInputTimer = timer('Tag', terminal.TIMER_TAG, 'StartDelay', 1.0, ...
                     'TimerFcn', @(t,~) obj.sendStartupInput(t, sessionId, cmd));
                 start(obj.StartupInputTimer);
             end
@@ -1560,30 +1563,14 @@ classdef (Sealed) terminal < handle
             % Step 2: Close all open terminals.
             disp('Step 2/5: Closing all open terminals...');
             terminal.closeAll();
+            terminal.deleteTimers();
 
             % Step 3: Remove runtime artifacts before uninstall.
             % Remove files we created at runtime so the uninstaller only
             % deals with the original .mltbx contents and doesn't fail on
             % busy files (e.g., running binaries, NFS lock files).
             disp('Step 3/5: Clearing any cached assets...');
-            cleanupDirs = {
-                fullfile(terminal.toolboxDir(), 'bin')
-                fullfile(terminal.toolboxDir(), 'html')
-            };
-            cleanupFiles = {
-                fullfile(terminal.toolboxDir(), '.extracted')
-                fullfile(terminal.toolboxDir(), 'merged-extension-tools.json')
-            };
-            for i = 1:numel(cleanupDirs)
-                if isfolder(cleanupDirs{i})
-                    try rmdir(cleanupDirs{i}, 's'); catch, end
-                end
-            end
-            for i = 1:numel(cleanupFiles)
-                if isfile(cleanupFiles{i})
-                    try delete(cleanupFiles{i}); catch, end
-                end
-            end
+            terminal.removeRuntimeArtifacts();
 
             % Step 4: Uninstall current toolbox.
             disp('Step 4/5: Uninstalling current version...');
@@ -1607,6 +1594,61 @@ classdef (Sealed) terminal < handle
             rehash toolboxcache;
 
             fprintf('Successfully updated Terminal to version %s.\n', targetVersion);
+        end
+
+        function uninstall()
+            %UNINSTALL Completely remove Terminal from this MATLAB.
+            %
+            %   terminal.uninstall()
+            %
+            %   Unlike calling matlab.addons.uninstall or mpmuninstall
+            %   directly, this first tears down everything the toolbox has
+            %   running in the current MATLAB session, so the uninstall does
+            %   not fail on busy files or leave orphaned callbacks behind:
+            %     1. Closes all open terminal windows (and their servers).
+            %     2. Stops and deletes all timers created by Terminal.
+            %     3. Removes saved preferences.
+            %     4. Uninstalls the toolbox with mpmuninstall, falling back to
+            %        matlab.addons.uninstall if mpmuninstall fails.
+
+            % Bail out before tearing anything down if there is nothing to
+            % uninstall (e.g. running from a source checkout).
+            if ~terminal.isToolboxInstalled()
+                error('Terminal:NotInstalled', ...
+                    ['Terminal is not installed as a toolbox (running from %s).\n' ...
+                     'If this is a source checkout, remove it from the MATLAB path instead.'], ...
+                    terminal.toolboxDir());
+            end
+
+            % Don't guess which install to remove if there is more than one.
+            pkgs = terminal.findInstalledPackages();
+            if numel(pkgs) > 1
+                names = arrayfun(@(p) sprintf('%s@%s', p.Name, string(p.Version)), ...
+                    pkgs, 'UniformOutput', false);
+                error('Terminal:MultiplePackages', ...
+                    ['Found %d installed Terminal packages: %s\n' ...
+                     'Uninstall the ones you do not want with mpmuninstall, then try again.'], ...
+                    numel(pkgs), strjoin(names, ', '));
+            end
+
+            installedVersion = string(terminal.version());
+
+            disp('Step 1/4: Closing all open terminals...');
+            terminal.closeAll();
+
+            disp('Step 2/4: Deleting Terminal timers...');
+            terminal.deleteTimers();
+
+            disp('Step 3/4: Removing saved preferences...');
+            if ispref('terminal')
+                rmpref('terminal');
+            end
+
+            disp('Step 4/4: Uninstalling toolbox...');
+            terminal.uninstallToolbox();
+            rehash toolboxcache;
+
+            fprintf('Terminal %s has been uninstalled.\n', installedVersion);
         end
 
         function versions()
@@ -3451,6 +3493,103 @@ classdef (Sealed) terminal < handle
                 r = '>nul 2>nul';
             else
                 r = '>/dev/null 2>/dev/null';
+            end
+        end
+
+        function deleteTimers()
+            %DELETETIMERS Stop and delete every timer created by Terminal.
+            %   Every timer this class creates carries Tag TIMER_TAG.
+            tmrs = timerfindall('Tag', terminal.TIMER_TAG);
+            for i = 1:numel(tmrs)
+                try
+                    stop(tmrs(i));
+                    delete(tmrs(i));
+                catch
+                    % Timer may have deleted itself mid-iteration.
+                end
+            end
+        end
+
+        function removeRuntimeArtifacts()
+            %REMOVERUNTIMEARTIFACTS Delete files Terminal created at runtime.
+            %   Lets the uninstaller deal only with the original .mltbx
+            %   contents so it doesn't fail on busy files (e.g., running
+            %   binaries, NFS lock files).
+            root = terminal.toolboxDir();
+            cleanupDirs = {fullfile(root, 'bin'), fullfile(root, 'html')};
+            cleanupFiles = {fullfile(root, '.extracted'), ...
+                fullfile(root, 'merged-extension-tools.json')};
+            for i = 1:numel(cleanupDirs)
+                if isfolder(cleanupDirs{i})
+                    try rmdir(cleanupDirs{i}, 's'); catch, end
+                end
+            end
+            for i = 1:numel(cleanupFiles)
+                if isfile(cleanupFiles{i})
+                    try delete(cleanupFiles{i}); catch, end
+                end
+            end
+        end
+
+        function tf = isToolboxInstalled()
+            %ISTOOLBOXINSTALLED True if Terminal is installed as a package or add-on.
+            tf = ~isempty(terminal.findInstalledPackages());
+            if ~tf
+                addons = matlab.addons.installedAddons();
+                tf = any(addons.Identifier == terminal.TOOLBOX_ID);
+            end
+        end
+
+        function pkgs = findInstalledPackages()
+            %FINDINSTALLEDPACKAGES Installed MATLAB packages with Terminal's ID.
+            %   Looks up by ID because the package name depends on how it
+            %   was installed (e.g. "Terminal" from the .mltbx,
+            %   "terminal_in_matlab" from File Exchange).
+            pkgs = [];
+            if ~exist('mpmlist', 'file')
+                return;
+            end
+            try
+                pkgs = mpmlist(ID=terminal.TOOLBOX_ID);
+            catch
+                pkgs = [];
+            end
+        end
+
+        function uninstallToolbox()
+            %UNINSTALLTOOLBOX Uninstall with mpmuninstall, falling back to
+            %   matlab.addons.uninstall if that fails for any reason.
+            %
+            %   The mpm APIs change between releases. mpmuninstall's Delete=
+            %   option was added in R2026a, so on older releases this call
+            %   errors and falls through to matlab.addons.uninstall, as does
+            %   any other failure (e.g. Terminal installed as an add-on
+            %   rather than a package).
+            try
+                if ~exist('mpmuninstall', 'file')
+                    error('Terminal:NoMPM', ...
+                        'mpmuninstall is not available in this MATLAB release.');
+                end
+                pkgs = terminal.findInstalledPackages();
+                if isempty(pkgs)
+                    error('Terminal:PackageNotFound', ...
+                        'No installed package with ID %s was found by mpmlist.', ...
+                        terminal.TOOLBOX_ID);
+                end
+                mpmuninstall(pkgs.Name, Prompt=false, Force=true, Delete=true);
+                return;
+            catch mpmErr
+                fprintf(2, 'mpmuninstall failed: %s\n', mpmErr.message);
+                fprintf('Attempting to uninstall with matlab.addons.uninstall instead...\n');
+            end
+            try
+                matlab.addons.uninstall(terminal.TOOLBOX_ID);
+            catch addonErr
+                error('Terminal:UninstallFailed', ...
+                    ['Could not uninstall the Terminal toolbox.\n' ...
+                     '  mpmuninstall: %s\n' ...
+                     '  matlab.addons.uninstall: %s'], ...
+                    mpmErr.message, addonErr.message);
             end
         end
 
