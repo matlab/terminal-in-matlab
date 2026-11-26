@@ -1603,7 +1603,7 @@ classdef (Sealed) terminal < handle
             end
 
             % Step 1: Download BEFORE uninstalling (safe ordering).
-            disp('Step 1/5: Downloading release...');
+            disp('Step 1/4: Downloading release...');
             tmpFile = fullfile(tempdir, 'Terminal.mltbx');
             try
                 websave(tmpFile, mltbxURL);
@@ -1613,32 +1613,25 @@ classdef (Sealed) terminal < handle
             end
 
             % Step 2: Close all open terminals.
-            disp('Step 2/5: Closing all open terminals...');
+            disp('Step 2/4: Closing all open terminals...');
             terminal.closeAll();
             terminal.deleteTimers();
 
-            % Step 3: Remove runtime artifacts before uninstall.
-            % Remove files we created at runtime so the uninstaller only
+            % Step 3: Remove runtime artifacts before replacing the install.
+            % Remove files we created at runtime so the installer only
             % deals with the original .mltbx contents and doesn't fail on
             % busy files (e.g., running binaries, NFS lock files).
-            disp('Step 3/5: Clearing any cached assets...');
+            disp('Step 3/4: Clearing any cached assets...');
             terminal.removeRuntimeArtifacts();
 
-            % Step 4: Uninstall current toolbox.
-            disp('Step 4/5: Uninstalling current version...');
+            % Step 4: Replace the installed version with the new one.
+            disp('Step 4/4: Installing new version...');
             try
-                matlab.addons.uninstall(terminal.TOOLBOX_ID);
-            catch
-                % May fail if running from source or not installed as toolbox.
-            end
-
-            % Step 5: Install the new version.
-            disp('Step 5/5: Installing new version...');
-            try
-                matlab.addons.install(tmpFile);
+                terminal.installToolbox(tmpFile, terminal.TOOLBOX_ID);
             catch me
                 fprintf(2, 'Installation failed. The .mltbx is saved at:\n  %s\n', tmpFile);
-                fprintf(2, 'You can install it manually: matlab.addons.install("%s")\n', tmpFile);
+                fprintf(2, 'You can install it manually: %s\n', ...
+                    terminal.manualInstallCommand(tmpFile));
                 error('Terminal:UpdateFailed', ...
                     'Installation failed:\n  %s', me.message);
             end
@@ -2107,7 +2100,7 @@ classdef (Sealed) terminal < handle
             end
 
             try
-                matlab.addons.install(mltbxPath);
+                terminal.installToolbox(mltbxPath, "");
             catch me
                 error('Terminal:MCPToolboxInstallFailed', ...
                     'Failed to install %s:\n  %s', mltbxName, me.message);
@@ -3731,6 +3724,47 @@ classdef (Sealed) terminal < handle
             fclose(fid);
 
             htmlDir = cacheDir;
+        end
+
+        function installToolbox(mltbxPath, toolboxId)
+            %INSTALLTOOLBOX Install an .mltbx, replacing any installed version.
+            %   R2026b+ installs toolboxes as MATLAB packages; mpminstall
+            %   replaces the installed version (including File Exchange
+            %   package installs with the same ID) in one step. Before
+            %   R2026b, mpminstall cannot install .mltbx files, so uninstall
+            %   the toolbox with ID toolboxId (if given) and use
+            %   matlab.addons.install.
+            arguments
+                mltbxPath (1,1) string
+                toolboxId (1,1) string = ""
+            end
+            if terminal.mpmInstallsMltbx()
+                mpminstall(mltbxPath, AllowVersionReplacement=true, ...
+                    Prompt=false, Verbosity="quiet");
+            else
+                if toolboxId ~= ""
+                    try
+                        matlab.addons.uninstall(toolboxId);
+                    catch
+                        % Not installed, or running from source.
+                    end
+                end
+                matlab.addons.install(mltbxPath);
+            end
+        end
+
+        function tf = mpmInstallsMltbx()
+            %MPMINSTALLSMLTBX True if mpminstall accepts .mltbx files (R2026b+).
+            tf = ~isMATLABReleaseOlderThan("R2026b");
+        end
+
+        function cmd = manualInstallCommand(mltbxPath)
+            %MANUALINSTALLCOMMAND Command a user can run to install an .mltbx.
+            if terminal.mpmInstallsMltbx()
+                cmd = sprintf('mpminstall("%s", AllowVersionReplacement=true)', mltbxPath);
+            else
+                cmd = sprintf('matlab.addons.install("%s")', mltbxPath);
+            end
         end
 
         function cleanupObj = suppressPackageWarnings()

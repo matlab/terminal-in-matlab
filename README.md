@@ -3,7 +3,7 @@
 [![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=matlab/terminal-in-matlab&file=toolbox/doc/Install.m) &nbsp; [![Download Latest](https://img.shields.io/github/v/release/matlab/terminal-in-matlab?label=Download%20Latest&logo=github)](../../releases/latest/download/Terminal.mltbx) &nbsp; ![GitHub Downloads](https://img.shields.io/github/downloads/matlab/terminal-in-matlab/total?label=Downloads&logo=github&color=blue)
 
 
-Run a terminal in MATLAB®. Use the terminal to run command-line interface tools such AI coding agents, `git`, and `docker` without leaving the MATLAB desktop.
+Run a terminal in MATLAB®. Use the terminal to run command-line interface tools such as AI coding agents, `git`, and `docker` without leaving the MATLAB desktop.
 
 ![Terminal in MATLAB](images/terminal.png)
 
@@ -19,16 +19,40 @@ Run a terminal in MATLAB®. Use the terminal to run command-line interface tools
 
 ## Get Started
 
-- You require MATLAB R2024b or later.
-- Download [MATLAB Terminal (GitHub)](../../releases/latest/download/Terminal.mltbx) and install the toolbox in MATLAB:
+You require MATLAB R2024b or later.
+
+### 1. Install Terminal
+
+Choose **one** of these options and run its commands in MATLAB:
+
+- **Option A: Install from File Exchange (R2026b or later)**
   ```matlab
-  matlab.addons.install('Terminal.mltbx')
+  mpminstall("terminal_in_matlab")
   ```
-- Open a terminal in MATLAB:
+  For more information, see [mpminstall](https://www.mathworks.com/help/matlab/ref/mpminstall.html).
+
+- **Option B: Download and install automatically (requires internet access)**
   ```matlab
-  % Open a docked terminal
-  t = terminal();
+  run(websave([tempname(tempdir),'.m'], 'https://raw.githubusercontent.com/matlab/terminal-in-matlab/refs/heads/main/toolbox/doc/Install.m'))
   ```
+
+- **Option C: Download and install manually**
+  1. Download [Terminal.mltbx](../../releases/latest/download/Terminal.mltbx).
+  2. Install the toolbox using the full path to the downloaded file. Replace the example path with the location of your download:
+     ```matlab
+     % R2026b or later
+     mpminstall("C:\Users\yourname\Downloads\Terminal.mltbx")
+
+     % R2024b to R2026a
+     matlab.addons.install("C:\Users\yourname\Downloads\Terminal.mltbx")
+     ```
+
+### 2. Open a Terminal
+
+```matlab
+% Open a docked terminal
+t = terminal();
+```
 
 ## Use Terminal in Simulink
 
