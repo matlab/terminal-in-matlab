@@ -47,10 +47,17 @@ function package(toolboxVersion)
     run(fullfile(projectDir, 'build', 'build_assets.m'));
 
     % --- Step 3: Build .mltbx ---
+    % File Exchange shows the package README, which must be inside the
+    % package. Without one, R2026b generates a README from Description.
+    readmeFile = fullfile(toolboxDir, 'README.md');
+    copyfile(fullfile(projectDir, 'README.md'), readmeFile);
+    removeReadme = onCleanup(@() delete(readmeFile));
+
     opts = matlab.addons.toolbox.ToolboxOptions(toolboxDir, ...
         '9e8f4a2b-3c1d-4e5f-a6b7-8c9d0e1f2a3b');
 
-    opts.ToolboxName = 'Terminal';
+    % Display name, also the File Exchange title.
+    opts.ToolboxName = 'Terminal in MATLAB';
     % File Exchange publishes the package under this name; "Terminal" is
     % taken by another package. Releases before R2026b don't write
     % package metadata, and File Exchange derives the same name.
@@ -70,6 +77,9 @@ function package(toolboxVersion)
     opts.MinimumMatlabRelease = 'R2024b';
     opts.MaximumMatlabRelease = '';
     opts.ToolboxMatlabPath = toolboxDir;
+    if isprop(opts, 'Readme')
+        opts.Readme = readmeFile;
+    end
     opts.ToolboxImageFile = fullfile(toolboxDir, 'images', 'matlab-terminal.jpeg');
     opts.ToolboxGettingStartedGuide = fullfile(toolboxDir, 'doc', 'GettingStarted.mlx');
     opts.AppGalleryFiles = fullfile(toolboxDir, 'openTerminal.m');

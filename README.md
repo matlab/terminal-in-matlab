@@ -1,11 +1,11 @@
 # Terminal in MATLAB
 
-[![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=matlab/terminal-in-matlab&file=toolbox/doc/Install.m) &nbsp; [![Download Latest](https://img.shields.io/github/v/release/matlab/terminal-in-matlab?label=Download%20Latest&logo=github)](../../releases/latest/download/Terminal.mltbx) &nbsp; ![GitHub Downloads](https://img.shields.io/github/downloads/matlab/terminal-in-matlab/total?label=Downloads&logo=github&color=blue)
+[![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=matlab/terminal-in-matlab&file=toolbox/doc/Install.m) &nbsp; [![Download Latest](https://img.shields.io/github/v/release/matlab/terminal-in-matlab?label=Download%20Latest&logo=github)](https://github.com/matlab/terminal-in-matlab/releases/latest/download/Terminal.mltbx) &nbsp; ![GitHub Downloads](https://img.shields.io/github/downloads/matlab/terminal-in-matlab/total?label=Downloads&logo=github&color=blue)
 
 
 Run a terminal in MATLAB®. Use the terminal to run command-line interface tools such as AI coding agents, `git`, and `docker` without leaving the MATLAB desktop.
 
-![Terminal in MATLAB](images/terminal.png)
+![Terminal in MATLAB](https://raw.githubusercontent.com/matlab/terminal-in-matlab/main/images/terminal.png)
 
 ## Table of Contents
 
@@ -38,7 +38,7 @@ Choose **one** of these options and run its commands in MATLAB:
   ```
 
 - **Option C: Download and install manually**
-  1. Download [Terminal.mltbx](../../releases/latest/download/Terminal.mltbx).
+  1. Download [Terminal.mltbx](https://github.com/matlab/terminal-in-matlab/releases/latest/download/Terminal.mltbx).
   2. Install the toolbox using the full path to the downloaded file. Replace the example path with the location of your download:
      ```matlab
      % R2026b or later
@@ -59,7 +59,7 @@ t = terminal();
 
 Dock a terminal directly into the Simulink® editor as a right-side panel. This gives you command-line access alongside your model without switching windows.
 
-![Terminal docked in the Simulink editor](images/simulink-terminal.png)
+![Terminal docked in the Simulink editor](https://raw.githubusercontent.com/matlab/terminal-in-matlab/main/images/simulink-terminal.png)
 
 ```matlab
 % Dock terminal in the most recently active Simulink editor
@@ -94,7 +94,7 @@ You can use these additional commands with your terminal.
 | Dock in Simulink editor        | `t = terminal(Place="simulink");`                                                                 |
 | Dock in a specific model       | `t = terminal(Model="myModel");`                                                                  |
 | Query where terminal is docked | `t.Place`                                                                                         |
-| Customize terminal color theme | For instructions, see [Customize Terminal Theme (GitHub)](/docs/customize-terminal-theme.md)      |
+| Customize terminal color theme | For instructions, see [Customize Terminal Theme (GitHub)](https://github.com/matlab/terminal-in-matlab/blob/main/docs/customize-terminal-theme.md)      |
 | List all running terminals     | `terminal.list()`                                                                                 |
 | Close all running terminals    | `terminal.closeAll()` — `close all` and `close all force` leave terminal windows open             |
 | Close a single terminal        | `delete(t);` or `exit`                                                                            |
@@ -169,7 +169,7 @@ t = terminal(Agent="gemini", Toolkits=["matlab","simulink"]);
 
 To change your options later on, run `terminal.resetAgentOptions` and re-run interactive wizard.
 
-For more information about using the AI setup process, see [Using the Terminal AI Setup (GitHub)](/docs/terminal-ai-setup.md).
+For more information about using the AI setup process, see [Using the Terminal AI Setup (GitHub)](https://github.com/matlab/terminal-in-matlab/blob/main/docs/terminal-ai-setup.md).
 
 ### Upgrading from v0.2.0 to v0.3.0
 
@@ -186,7 +186,7 @@ For more information about using the AI setup process, see [Using the Terminal A
 
 ## Licensing
 
-The license is available in the [LICENSE.md](LICENSE.md) file in this GitHub repository.
+The license is available in the [LICENSE.md](https://github.com/matlab/terminal-in-matlab/blob/main/LICENSE.md) file in this GitHub repository.
 
 ## Contact Support
 
