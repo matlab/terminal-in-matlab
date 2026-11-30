@@ -931,15 +931,47 @@
 
                 tabsEl.appendChild(tabEl);
 
+                // Show the new tab and measure it before creating the PTY so
+                // the shell starts at the real size. Otherwise it draws its
+                // first prompt at 80x24 and the later resize can leave the
+                // cursor in the wrong place (matlab/terminal-in-matlab#20).
+                // xterm.js only knows its cell size after its first render,
+                // so retry briefly; the server defaults to 80x24 if the size
+                // is still unknown.
+                switchToWrapper(wrapper, tabEl);
                 var createMsg = { type: 'create' };
                 if (shellOverride) createMsg.shell = shellOverride;
-                transport.send(createMsg);
-
-                switchToWrapper(wrapper, tabEl);
+                queueCreate(fitAddon, createMsg);
 
                 setTimeout(function () {
                     fitAddon.fit();
                 }, 50);
+            }
+
+            // Create requests are answered in order and matched to
+            // pendingTabs FIFO, so send them one at a time, each after its
+            // tab has been measured.
+            var createQueue = [];
+            function queueCreate(fitAddon, createMsg) {
+                createQueue.push({ fitAddon: fitAddon, msg: createMsg, attempt: 0 });
+                if (createQueue.length === 1) sendNextCreate();
+            }
+            function sendNextCreate() {
+                if (createQueue.length === 0) return;
+                var item = createQueue[0];
+                var dims = item.fitAddon.proposeDimensions();
+                if (dims && dims.cols > 0 && dims.rows > 0) {
+                    item.fitAddon.fit();
+                    item.msg.cols = dims.cols;
+                    item.msg.rows = dims.rows;
+                } else if (item.attempt < 10) {
+                    item.attempt++;
+                    setTimeout(sendNextCreate, 20);
+                    return;
+                }
+                createQueue.shift();
+                transport.send(item.msg);
+                sendNextCreate();
             }
 
             function finalizeTab(id) {

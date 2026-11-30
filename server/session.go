@@ -54,9 +54,20 @@ type CreateResult struct {
 	Shell string
 }
 
+// Default PTY size used when a client doesn't report its dimensions.
+const (
+	defaultCols uint16 = 80
+	defaultRows uint16 = 24
+)
+
 func (m *SessionManager) Create(shell string, cols, rows uint16, onOutput OutputCallback, onExit ExitCallback) (CreateResult, error) {
 	if shell == "" {
 		shell = m.defaultShell
+	}
+	// Start the PTY at the client's real size when known, so the shell
+	// draws its first prompt at the right width (matlab/terminal-in-matlab#20).
+	if cols == 0 || rows == 0 {
+		cols, rows = defaultCols, defaultRows
 	}
 
 	m.mu.Lock()
@@ -132,11 +143,15 @@ func (m *SessionManager) Write(id string, data []byte) error {
 	return err
 }
 
-// Resize changes the PTY window size.
+// Resize changes the PTY window size. Zero dimensions (reported by a hidden
+// or not-yet-laid-out terminal) are ignored.
 func (m *SessionManager) Resize(id string, cols, rows uint16) error {
 	sess := m.get(id)
 	if sess == nil {
 		return fmt.Errorf("session %s not found", id)
+	}
+	if cols == 0 || rows == 0 {
+		return nil
 	}
 	return sess.pty.Resize(cols, rows)
 }

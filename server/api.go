@@ -114,13 +114,6 @@ func (h *APIHandler) HandleCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid JSON body", http.StatusBadRequest)
 		return
 	}
-	if req.Cols == 0 {
-		req.Cols = 80
-	}
-	if req.Rows == 0 {
-		req.Rows = 24
-	}
-
 	result, err := h.manager.Create(req.Shell, req.Cols, req.Rows,
 		func(sessionID string, data []byte) {
 			h.enqueue(outputMessage{

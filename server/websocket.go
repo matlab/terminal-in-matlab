@@ -125,7 +125,7 @@ func (ws *wsConn) run() {
 
 		switch msg.Type {
 		case "create":
-			ws.handleCreate(msg.Shell)
+			ws.handleCreate(msg.Shell, msg.Cols, msg.Rows)
 		case "input":
 			ws.handleInput(msg.ID, msg.Data)
 		case "resize":
@@ -140,8 +140,8 @@ func (ws *wsConn) run() {
 	}
 }
 
-func (ws *wsConn) handleCreate(shell string) {
-	result, err := ws.handler.manager.Create(shell, 80, 24,
+func (ws *wsConn) handleCreate(shell string, cols, rows uint16) {
+	result, err := ws.handler.manager.Create(shell, cols, rows,
 		func(sessionID string, data []byte) {
 			ws.sendJSON(wsMessage{
 				Type: "output",
@@ -172,9 +172,6 @@ func (ws *wsConn) handleInput(id, data string) {
 }
 
 func (ws *wsConn) handleResize(id string, cols, rows uint16) {
-	if cols == 0 || rows == 0 {
-		return
-	}
 	if err := ws.handler.manager.Resize(id, cols, rows); err != nil {
 		log.Printf("websocket: resize %s failed: %v", id, err)
 	}

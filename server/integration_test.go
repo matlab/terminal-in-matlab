@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -150,6 +151,62 @@ func TestIntegration_InputAndPoll(t *testing.T) {
 
 	// Clean up.
 	apiCall(t, base, "POST", "/api/close", fmt.Sprintf(`{"id":"%s"}`, id))
+}
+
+// ptySize asks the shell in session id for its terminal size and returns
+// rows and cols.
+func ptySize(t *testing.T, base, id string) (int, int) {
+	t.Helper()
+	input, _ := json.Marshal(map[string]string{"id": id, "data": sizeProbeInput()})
+	apiCall(t, base, "POST", "/api/input", string(input))
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(200 * time.Millisecond)
+		_, resp := apiCall(t, base, "GET", "/api/scrollback?id="+id, "")
+		data, _ := resp["data"].(string)
+		raw, err := base64.StdEncoding.DecodeString(data)
+		if err != nil {
+			continue
+		}
+		if rows, cols, ok := parseProbedSize(string(raw)); ok {
+			return rows, cols
+		}
+	}
+	t.Fatalf("no size output from session %s", id)
+	return 0, 0
+}
+
+func TestIntegration_CreateUsesRequestedSize(t *testing.T) {
+	srv, _ := startTestServer(t)
+	defer srv.Close()
+	base := srv.URL
+
+	_, resp := apiCall(t, base, "POST", "/api/create", `{"cols":132,"rows":40}`)
+	id := resp["id"].(string)
+	defer apiCall(t, base, "POST", "/api/close", fmt.Sprintf(`{"id":"%s"}`, id))
+
+	if rows, cols := ptySize(t, base, id); rows != 40 || cols != 132 {
+		t.Errorf("PTY size = %dx%d, want 40x132", rows, cols)
+	}
+}
+
+func TestIntegration_ZeroResizeIgnored(t *testing.T) {
+	srv, _ := startTestServer(t)
+	defer srv.Close()
+	base := srv.URL
+
+	_, resp := apiCall(t, base, "POST", "/api/create", `{"cols":100,"rows":30}`)
+	id := resp["id"].(string)
+	defer apiCall(t, base, "POST", "/api/close", fmt.Sprintf(`{"id":"%s"}`, id))
+
+	code, _ := apiCall(t, base, "POST", "/api/resize",
+		fmt.Sprintf(`{"id":"%s","cols":0,"rows":0}`, id))
+	if code != 200 {
+		t.Fatalf("zero resize: got %d, want 200", code)
+	}
+	if rows, cols := ptySize(t, base, id); rows != 30 || cols != 100 {
+		t.Errorf("PTY size after zero resize = %dx%d, want 30x100", rows, cols)
+	}
 }
 
 func TestIntegration_Resize(t *testing.T) {

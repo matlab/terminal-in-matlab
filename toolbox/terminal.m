@@ -826,14 +826,6 @@ classdef (Sealed) terminal < handle
                 'TimerFcn', @(~,~) obj.pollOutput(), ...
                 'ErrorFcn', @(~,~) []);
             start(obj.PollTimer);
-
-            % Nudge the HTML component size to force xterm.js to reflow.
-            % When embedded in a panel/grid, the initial fit() can fire
-            % before the container is fully laid out.
-            nudgeTimer = timer('Tag', terminal.TIMER_TAG, 'ExecutionMode', 'fixedSpacing', ...
-                'StartDelay', 3, 'Period', 2, 'TasksToExecute', 2, ...
-                'TimerFcn', @(tmr,~) obj.nudgeResize(tmr));
-            start(nudgeTimer);
         end
 
         function checkThemeChanged(obj)
@@ -1138,7 +1130,16 @@ classdef (Sealed) terminal < handle
                         obj.HTMLComponent.Data = struct('type', 'init', 'theme', initData);
                     end
                 case 'create'
-                    createReq = struct('cols', 80, 'rows', 24, 'shell', obj.Shell);
+                    % Start the PTY at the size the browser measured; the
+                    % server falls back to 80x24 when it is unknown.
+                    createReq = struct('cols', 0, 'rows', 0, 'shell', obj.Shell);
+                    if isfield(msg, 'cols') && isfield(msg, 'rows') ...
+                            && isnumeric(msg.cols) && isnumeric(msg.rows) ...
+                            && isscalar(msg.cols) && isscalar(msg.rows) ...
+                            && msg.cols > 0 && msg.rows > 0
+                        createReq.cols = double(msg.cols);
+                        createReq.rows = double(msg.rows);
+                    end
                     resp = obj.serverPost('/api/create', createReq);
                     if ~isempty(resp) && isfield(resp, 'id')
                         obj.SessionIds{end+1} = resp.id;
@@ -1240,22 +1241,6 @@ classdef (Sealed) terminal < handle
             pos = parent.InnerPosition;
             parent.Units = prevUnits;
             sz = [pos(3) pos(4)];
-        end
-
-        function nudgeResize(obj, tmr)
-            %NUDGERESIZE Adjust HTML size to force xterm.js reflow via ResizeObserver.
-            if tmr.TasksExecuted >= tmr.TasksToExecute
-                stop(tmr);
-                delete(tmr);
-            end
-            if ~isvalid(obj) || isempty(obj.HTMLComponent) || ~isvalid(obj.HTMLComponent)
-                return;
-            end
-            parent = obj.HTMLComponent.Parent;
-            sz = obj.getParentPixelSize(parent);
-            obj.HTMLComponent.Position = [0 0 sz(1)-1 sz(2)-1];
-            pause(0.2);
-            obj.HTMLComponent.Position = [0 0 sz(1) sz(2)];
         end
 
         function sendStartupInput(obj, tmr, sessionId, cmd)
