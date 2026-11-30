@@ -51,6 +51,12 @@ function package(toolboxVersion)
         '9e8f4a2b-3c1d-4e5f-a6b7-8c9d0e1f2a3b');
 
     opts.ToolboxName = 'Terminal';
+    % File Exchange publishes the package under this name; "Terminal" is
+    % taken by another package. Releases before R2026b don't write
+    % package metadata, and File Exchange derives the same name.
+    if isprop(opts, 'PackageName')
+        opts.PackageName = 'terminal_in_matlab';
+    end
     % Must be a version ToolboxOptions accepts (semver on R2026b+);
     % invalid tags fail the build rather than being rewritten.
     opts.ToolboxVersion = toolboxVersion;
