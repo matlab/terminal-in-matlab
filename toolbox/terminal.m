@@ -425,36 +425,8 @@ classdef (Sealed) terminal < handle
                 args = sprintf('%s --env "LANG=%s"', args, lang);
             end
 
-            % Pass the token and connection details via process environment
-            % so they are not visible in the process list and avoid
-            % shell-quoting issues with JSON.
-            setenv('MATLAB_TERMINAL_TOKEN', obj.AuthToken);
-            if obj.ConnectionDetailsJSON ~= ""
-                setenv('MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS', ...
-                    obj.ConnectionDetailsJSON);
-            end
-
             logFile = [tempname, '.log'];
-            if ispc
-                % Windows: use a temp batch file to run in background.
-                batFile = [tempname, '.bat'];
-                fid = fopen(batFile, 'w');
-                fprintf(fid, '@"%s" %s > "%s" 2>&1\n', obj.ServerBinary, args, logFile);
-                fclose(fid);
-                system(sprintf('start "" /b cmd /c call "%s"', batFile));
-            else
-                % Use /bin/sh explicitly — MATLAB's system() inherits
-                % the user's login shell, and tcsh/csh don't support
-                % the 2>&1 redirection syntax.
-                cmd = sprintf('"%s" %s > "%s" 2>&1 &', obj.ServerBinary, args, logFile);
-                system(sprintf('/bin/sh -c ''%s''', cmd));
-            end
-
-            % Clear env vars so they're not inherited by other processes.
-            setenv('MATLAB_TERMINAL_TOKEN', '');
-            if obj.ConnectionDetailsJSON ~= ""
-                unsetenv('MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS');
-            end
+            obj.launchServerProcess(args, logFile);
 
             % Wait for the server to write PID and PORT to the ready file.
             % The server writes and closes this file immediately, so there
@@ -989,6 +961,39 @@ classdef (Sealed) terminal < handle
             end
         end
 
+        function launchServerProcess(obj, args, logFile)
+            %LAUNCHSERVERPROCESS Start the Go server in the background.
+            %   The auth token and MATLAB connection details are passed via
+            %   the process environment so they are not visible in the
+            %   process list and avoid shell-quoting issues with JSON. The
+            %   server and every shell it starts inherit
+            %   MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS, so MCP
+            %   servers launched from the terminal connect to this MATLAB.
+            %   Both variables are cleared again right after launch so other
+            %   processes started by MATLAB don't inherit them.
+            setenv('MATLAB_TERMINAL_TOKEN', obj.AuthToken);
+            if obj.ConnectionDetailsJSON ~= ""
+                setenv('MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS', ...
+                    obj.ConnectionDetailsJSON);
+            end
+            cleanupEnv = onCleanup(@() terminal.clearServerEnv());
+
+            if ispc
+                % Windows: use a temp batch file to run in background.
+                batFile = [tempname, '.bat'];
+                fid = fopen(batFile, 'w');
+                fprintf(fid, '@"%s" %s > "%s" 2>&1\n', obj.ServerBinary, args, logFile);
+                fclose(fid);
+                system(sprintf('start "" /b cmd /c call "%s"', batFile));
+            else
+                % Use /bin/sh explicitly — MATLAB's system() inherits
+                % the user's login shell, and tcsh/csh don't support
+                % the 2>&1 redirection syntax.
+                cmd = sprintf('"%s" %s > "%s" 2>&1 &', obj.ServerBinary, args, logFile);
+                system(sprintf('/bin/sh -c ''%s''', cmd));
+            end
+        end
+
         function tryRestartServer(obj)
             %TRYRESTARTSERVER Detect dead server and relaunch it.
             %   Called after 5 consecutive poll failures. Checks if the
@@ -1023,21 +1028,8 @@ classdef (Sealed) terminal < handle
                     args = sprintf('%s --env "LANG=%s"', args, lang);
                 end
 
-                setenv('MATLAB_TERMINAL_TOKEN', obj.AuthToken);
-
                 logFile = [tempname, '.log'];
-                if ispc
-                    batFile = [tempname, '.bat'];
-                    fid = fopen(batFile, 'w');
-                    fprintf(fid, '@"%s" %s > "%s" 2>&1\n', obj.ServerBinary, args, logFile);
-                    fclose(fid);
-                    system(sprintf('start "" /b cmd /c call "%s"', batFile));
-                else
-                    cmd = sprintf('"%s" %s > "%s" 2>&1 &', obj.ServerBinary, args, logFile);
-                    system(sprintf('/bin/sh -c ''%s''', cmd));
-                end
-
-                setenv('MATLAB_TERMINAL_TOKEN', '');
+                obj.launchServerProcess(args, logFile);
 
                 % Wait for the server to write PID and PORT.
                 serverPid = [];
@@ -1968,9 +1960,11 @@ classdef (Sealed) terminal < handle
         function warnAgenticDeprecated()
             warning('Terminal:AgenticDeprecated', ...
                 ['This API is deprecated and will be removed in a future release. ' ...
-                 'It will be replaced by a dedicated agentic installer for MathWorks products.\n' ...
-                 'See <a href="https://github.com/matlab/terminal-in-matlab#set-up-ai-agents">' ...
-                 'README — Set Up AI Agents</a> for details.']);
+                 'To set up AI agents, the MATLAB MCP Server and the MATLAB and Simulink ' ...
+                 'Agentic Toolkits, use the <a href="https://github.com/matlab/agentic-toolkit-installer">' ...
+                 'Agentic Toolkit Installer</a> instead.\n' ...
+                 'See <a href="https://github.com/matlab/terminal-in-matlab#use-ai-agents-in-terminal">' ...
+                 'README — Use AI Agents in Terminal</a> for details.']);
         end
 
         function setAgentOptions(opts)
@@ -3764,6 +3758,14 @@ classdef (Sealed) terminal < handle
                 cmd = sprintf('mpminstall("%s", AllowVersionReplacement=true)', mltbxPath);
             else
                 cmd = sprintf('matlab.addons.install("%s")', mltbxPath);
+            end
+        end
+
+        function clearServerEnv()
+            %CLEARSERVERENV Remove server launch variables from MATLAB's env.
+            setenv('MATLAB_TERMINAL_TOKEN', '');
+            if ~isempty(getenv('MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS'))
+                unsetenv('MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS');
             end
         end
 

@@ -2,7 +2,7 @@
 # Set Up AI Agents
 
 > [!WARNING]
-> The APIs described on this page are deprecated and will be removed in a future release. They will be replaced by a dedicated agentic installer for MathWorks products.
+> The APIs described on this page are deprecated and will be removed in a future release. Use the [Agentic Toolkit Installer (GitHub)](https://github.com/matlab/agentic-toolkit-installer) instead. For how agents running in Terminal connect to your MATLAB session, see [Use AI Agents in Terminal](../README.md#use-ai-agents-in-terminal).
 
 This guide explains how to connect Terminal to an AI coding agent. The setup installs:
 

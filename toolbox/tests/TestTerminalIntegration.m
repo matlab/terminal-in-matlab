@@ -213,6 +213,47 @@ classdef TestTerminalIntegration < matlab.unittest.TestCase
                 'StartupCommand="" should skip the saved default.');
         end
 
+        function testConnectionDetailsSurviveServerRestart(testCase)
+            % Shells started after the server is relaunched must still see
+            % MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS so MCP servers
+            % connect to this MATLAB.
+            testCase.assumeFalse(ispc, 'Uses POSIX shell syntax and pgrep/kill.');
+            t = terminal(WindowStyle="normal");
+            testCase.addTeardown(@() safeDelete(t));
+
+            before = [tempname '.txt'];
+            testCase.addTeardown(@() deleteIfExists(before));
+            pause(3);  % let the first session start
+            t.run(sprintf('printf %%s "$MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS" > "%s"', before));
+            testCase.assertTrue(waitForFile(before, 20));
+            pause(0.5);
+            testCase.assumeNotEmpty(strtrim(fileread(before)), ...
+                'Connection details unavailable in this MATLAB session.');
+
+            % Kill the newest terminal server; the poll loop relaunches it.
+            [status, pid] = system('pgrep -n -f matlab-terminal-server');
+            testCase.assertEqual(status, 0, 'Could not find the terminal server process.');
+            system(sprintf('kill -9 %s', strtrim(pid)));
+
+            after = [tempname '.txt'];
+            testCase.addTeardown(@() deleteIfExists(after));
+            deadline = tic;
+            while ~isfile(after) && toc(deadline) < 45
+                pause(2);
+                try
+                    t.run(sprintf('printf %%s "$MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS" > "%s"', after));
+                catch
+                    % Server still restarting.
+                end
+                waitForFile(after, 3);
+            end
+            testCase.assertTrue(isfile(after), 'Shell after restart never ran the command.');
+            pause(0.5);
+            % Compare without printing the value: it contains an API key.
+            testCase.verifyTrue(strcmp(strtrim(fileread(after)), strtrim(fileread(before))), ...
+                'Connection details missing or changed after server restart.');
+        end
+
         function testListReflectsCreationAndDeletion(testCase)
             before = numel(terminal.list());
             t = terminal(WindowStyle="normal");

@@ -12,6 +12,7 @@ Run a terminal in MATLAB®. Use the terminal to run command-line interface tools
 - [Get Started](#get-started)
 - [Use Terminal in Simulink](#use-terminal-in-simulink)
 - [Additional Terminal Commands](#additional-terminal-commands)
+- [Use AI Agents in Terminal](#use-ai-agents-in-terminal)
 - [Uninstall](#uninstall)
 - [Set Up AI Agents](#set-up-ai-agents) *(deprecated)*
 - [Licensing](#licensing)
@@ -103,6 +104,31 @@ You can use these additional commands with your terminal.
 > [!TIP]
 > Codex runs in the terminal's alternate screen by default, which hides the scrollbar and scrollback history. To keep scrollback, start Codex with `codex --no-alt-screen`, for example as your default: `terminal.setDefaultStartupCommand("codex --no-alt-screen")`.
 
+## Use AI Agents in Terminal
+
+Run AI coding agents such as Claude Code, OpenAI Codex, or GitHub Copilot CLI inside Terminal and let them work with the MATLAB session the terminal is running in.
+
+1. Set up your agent, the [MATLAB MCP Server (GitHub)](https://github.com/matlab/matlab-mcp-server), and the MATLAB and Simulink Agentic Toolkits with the [Agentic Toolkit Installer (GitHub)](https://github.com/matlab/agentic-toolkit-installer).
+2. Start the agent from a Terminal window, for example `claude` or `codex`. To start it in every new terminal, run `terminal.setDefaultStartupCommand("claude")`.
+
+### How agents connect to this MATLAB session
+
+Every shell that Terminal starts has the environment variable `MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS` set. It holds the connection details (port, API key, certificate, and base path) of the MATLAB session that opened the terminal. When an agent launches the MATLAB MCP Server from that shell, the server reads this variable and connects to this MATLAB session instead of starting a new MATLAB.
+
+For this to work, the agent must pass the variable through to the MCP server:
+
+- **Claude Code** and **GitHub Copilot CLI** pass their environment to MCP servers, so no extra configuration is needed.
+- **OpenAI Codex** passes only the variables listed for each MCP server. Make sure the MATLAB entry in `~/.codex/config.toml` lists the variable (on Windows, also list `WINDIR`):
+  ```toml
+  [mcp_servers.matlab]
+    command = "/path/to/matlab-mcp-server"
+    env_vars = ["MW_MCP_SERVER_MATLAB_SESSION_CONNECTION_DETAILS"]
+  ```
+  An MCP server registered without this setting (for example, with a bare `codex mcp add`) starts a separate MATLAB session.
+
+> [!NOTE]
+> The variable contains the API key of your MATLAB session. Terminal sets it only for processes started from the terminal. Do not copy it into configuration files or share it.
+
 ## Uninstall
 
 To remove Terminal and all artifacts it created:
@@ -116,7 +142,7 @@ Unlike calling `matlab.addons.uninstall` or `mpmuninstall` directly, `terminal.u
 ### Set Up AI Agents
 
 > [!WARNING]
-> The following APIs are deprecated and will be removed in a future release. They will be replaced by a dedicated agentic installer for MathWorks products.
+> The following APIs are deprecated and will be removed in a future release. Use the [Agentic Toolkit Installer (GitHub)](https://github.com/matlab/agentic-toolkit-installer) instead; see [Use AI Agents in Terminal](#use-ai-agents-in-terminal).
 
 
 To use AI agents in the MATLAB terminal, you can use a wizard which sets up for you:
