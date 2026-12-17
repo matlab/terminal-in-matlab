@@ -515,6 +515,11 @@ classdef (Sealed) terminal < handle
             src.DisableContextMenu          = false;
             src.EnableInspectorInContextMenu = true;
             src.EnableInspectorOnLoad       = false;
+            % Keep terminal shortcuts (Ctrl+C, Ctrl+Shift+V, Alt+F, ...)
+            % from also triggering Simulink editor actions (g4429020).
+            if terminal.supportsBrowserKeyCombinations()
+                src.BrowserAcceptKeyCombinations = terminal.simulinkKeyCombinations();
+            end
 
             dlg.Items           = {src};
             dlg.DialogTag       = 'Terminal_SimulinkDialog';
@@ -3773,6 +3778,39 @@ classdef (Sealed) terminal < handle
                 warning('off', ids{i});
             end
             cleanupObj = onCleanup(@() warning(warnState));
+        end
+
+        function tf = supportsBrowserKeyCombinations()
+            %SUPPORTSBROWSERKEYCOMBINATIONS True if DDG webbrowser widgets
+            %   accept BrowserAcceptKeyCombinations (R2026b Update 1+).
+            tf = ~isMATLABReleaseOlderThan("R2026b", "release", 1);
+        end
+
+        function combos = simulinkKeyCombinations()
+            %SIMULINKKEYCOMBINATIONS Key combinations the Simulink terminal consumes.
+            %   Without this, shortcuts typed in the terminal docked in the
+            %   Simulink editor also run the matching Simulink action (e.g.
+            %   Ctrl+Shift+V, Ctrl+I). Covers shell/readline and coding-agent
+            %   bindings: Ctrl/Ctrl+Shift/Alt + letters and digits, plus
+            %   navigation and editing keys (Simulink moves or deletes the
+            %   selected blocks on arrows, Delete and Backspace).
+            letters = string(num2cell('A':'Z'));
+            digits = string(num2cell('0':'9'));
+            keys = [letters, digits];
+            navigation = ["Left" "Right" "Up" "Down" "Home" "End" ...
+                "PgUp" "PgDown" "Backspace" "Del" "Ins" "Return" "Space" "Tab"];
+            punctuation = ["[" "]" "\" "/" "-" "=" "." "," ";" "'" "`"];
+            combos = [ ...
+                "Ctrl+" + keys, ...
+                "Ctrl+Shift+" + keys, ...
+                "Alt+" + keys, ...
+                "Ctrl+" + punctuation, ...
+                "Ctrl+" + navigation, ...
+                "Shift+" + navigation, ...
+                "Alt+" + navigation, ...
+                "Ctrl+Shift+" + navigation, ...
+                navigation, "Shift+Tab", "Esc"];
+            combos = cellstr(unique(combos, 'stable'));
         end
 
         function extractToDir(cacheRoot, matFile)

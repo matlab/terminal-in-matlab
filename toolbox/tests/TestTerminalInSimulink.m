@@ -60,6 +60,23 @@ classdef TestTerminalInSimulink < matlab.unittest.TestCase
     %% --- Constructor tests ---
 
     methods (Test)
+        function testSchemaAcceptsTerminalKeyCombinations(testCase)
+            % R2026b Update 1+: the webbrowser widget consumes terminal
+            % shortcuts so they don't also trigger Simulink actions.
+            t = terminal(Model=testCase.ModelName);
+            schema = t.getDialogSchema();
+            browser = schema.Items{1};
+            if isMATLABReleaseOlderThan("R2026b", "release", 1)
+                testCase.verifyFalse(isfield(browser, 'BrowserAcceptKeyCombinations'));
+                return
+            end
+            testCase.assertTrue(isfield(browser, 'BrowserAcceptKeyCombinations'));
+            combos = string(browser.BrowserAcceptKeyCombinations);
+            testCase.verifyTrue(all(ismember(["Ctrl+C" "Ctrl+Shift+V" "Ctrl+I" ...
+                "Alt+F" "Shift+Tab" "Left" "Del" "Backspace" "Esc"], combos)));
+            testCase.verifyEqual(numel(combos), numel(unique(combos)));
+        end
+
         function testPlaceSimulink(testCase)
             t = terminal(Place="simulink");
             testCase.addTeardown(@() safeDelete(t));
